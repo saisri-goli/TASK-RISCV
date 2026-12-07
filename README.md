@@ -11,6 +11,8 @@
 **Objective:** Derive the actual clock period, develop custom timing constraints, analyze the critical path, and determine the minimum passing clock period.
 
 ---
+# Task Procedure 
+<img width="1021" height="1600" alt="WhatsApp Image 2026-12-07 at 22 19 32" src="https://github.com/user-attachments/assets/90c0167a-36b8-40fd-a9aa-4b1838c45217" />
 
 # 1. STEP 1 – BASELINE PRE-SYNTHESIS SIMULATION
 
