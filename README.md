@@ -316,82 +316,6 @@ A positive slack indicates that the reported setup path meets the 11 ns timing c
 
 ---
 
-## 2.6 Creating a Custom SDC
-
-A separate SDC file was created to avoid modifying the original constraint file.
-
-**File:** `src/sdc/vsdbabysoc_task17.sdc`
-
-The custom SDC includes:
-
-- Clock period.
-- Clock uncertainty.
-- Assumed input delay.
-- Assumed output delay.
-
-### Custom SDC Used for the 10.65 ns Result
-
-```tcl
-set_units -time ns
-
-# Clock constraint
-set clock_period 10.65
-create_clock [get_pins {pll/CLK}] -name clk -period $clock_period
-
-# Clock uncertainty
-set_clock_uncertainty 0.5 [get_clocks clk]
-
-# Assumed I/O timing budget: 10% of clock period
-set io_pct 0.10
-
-set input_delay_value [expr $clock_period * $io_pct]
-set output_delay_value [expr $clock_period * $io_pct]
-
-# Input delay for processor reset
-set_input_delay $input_delay_value \
-    -clock [get_clocks clk] [get_ports reset]
-
-# Assumed output delay for DAC output
-set_output_delay $output_delay_value \
-    -clock [get_clocks clk] [get_ports OUT]
-```
-
-### Justification of the Constraints
-
-**1. Clock period**
-
-The clock period is varied during the STA sweep to determine the minimum passing period.
-
-**2. Clock uncertainty**
-
-```tcl
-set_clock_uncertainty 0.5 [get_clocks clk]
-```
-
-A 0.5 ns uncertainty was assumed as a timing margin to account for possible clock variation and uncertainty.
-
-This is an engineering assumption for the exercise. The actual uncertainty should ideally be obtained from the PLL jitter and clock specifications.
-
-**3. Input delay**
-
-```tcl
-set_input_delay $input_delay_value \
-    -clock [get_clocks clk] [get_ports reset]
-```
-
-The reset input is treated as a digital control input for this simplified timing exercise.
-
-**4. Output delay**
-
-```tcl
-set_output_delay $output_delay_value \
-    -clock [get_clocks clk] [get_ports OUT]
-```
-
-An assumed output timing budget is applied to the DAC output port.
-
-The output is analog, so this constraint is only a formal timing assumption, not a complete analog interface timing specification.
-
 **5. I/O delay calculation**
 
 The assumed I/O delay percentage is:
@@ -475,6 +399,41 @@ The reset input timing path also meets the timing requirement.
 ### Screenshot 4 – Custom SDC and STA Result at 10.65 ns
 
 <img width="1041" height="716" alt="oqn sdc" src="https://github.com/user-attachments/assets/c1b682d6-50b1-4fae-b5c4-cc8286573bd2" />
+
+### Justification of the Constraints
+
+**1. Clock period**
+
+The clock period is varied during the STA sweep to determine the minimum passing period.
+
+**2. Clock uncertainty**
+
+```tcl
+set_clock_uncertainty 0.5 [get_clocks clk]
+```
+
+A 0.5 ns uncertainty was assumed as a timing margin to account for possible clock variation and uncertainty.
+
+This is an engineering assumption for the exercise. The actual uncertainty should ideally be obtained from the PLL jitter and clock specifications.
+
+**3. Input delay**
+
+```tcl
+set_input_delay $input_delay_value \
+    -clock [get_clocks clk] [get_ports reset]
+```
+
+The reset input is treated as a digital control input for this simplified timing exercise.
+
+**4. Output delay**
+
+```tcl
+set_output_delay $output_delay_value \
+    -clock [get_clocks clk] [get_ports OUT]
+```
+
+An assumed output timing budget is applied to the DAC output port.
+
 <img width="717" height="710" alt="10 65" src="https://github.com/user-attachments/assets/f0a74576-2424-4de6-9e5e-52d2b979c560" />
 <img width="831" height="722" alt="image" src="https://github.com/user-attachments/assets/cfbe3d48-4370-4557-b046-18776f7b7b3a" />
 
