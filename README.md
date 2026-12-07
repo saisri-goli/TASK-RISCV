@@ -105,14 +105,17 @@ From the testbench:
 The REF signal toggles every 100 ns.
 
 Therefore:
-
+$$
 \[
 T_{REF}=2\times100=200\ ns
 \]
+$$
 
+$$
 \[
 f_{REF}=\frac{1}{200\ ns}=5\ MHz
 \]
+$$
 
 ### B. VCO Input – VCO_IN
 
@@ -125,18 +128,23 @@ From the testbench:
 The VCO_IN signal toggles every 41.665 ns.
 
 Therefore:
-
+$$
 \[
 T_{VCO\_IN}=2\times41.665
 \]
+$$
 
+$$
 \[
 T_{VCO\_IN}=83.33\ ns
 \]
+$$
 
+$$
 \[
 f_{VCO\_IN}\approx12\ MHz
 \]
+$$
 
 ### C. PLL Output Clock – CLK
 
