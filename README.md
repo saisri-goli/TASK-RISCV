@@ -415,6 +415,10 @@ With the custom SDC applied, the following results were obtained.
 | Data required time | 10.02 ns |
 | WNS | **+0.01 ns** |
 
+OUTPUT
+<img width="717" height="710" alt="10 65" src="https://github.com/user-attachments/assets/cdf2c2da-f26b-49de-98a8-2b9fcf43e910" />
+
+
 The internal register-to-register path meets the setup requirement with a very small positive margin.
 
 ### Reset Input Timing Path
@@ -425,6 +429,9 @@ The internal register-to-register path meets the setup requirement with a very s
 | Data arrival time | 1.07 ns |
 | Data required time | 10.05 ns |
 | Slack | **+8.98 ns** |
+
+OUTPUT
+<img width="831" height="722" alt="inp 10 65" src="https://github.com/user-attachments/assets/c2a7e9c5-161c-444d-bc24-dca43ab7eaa8" />
 
 The reset input timing path also meets the timing requirement.
 
@@ -465,9 +472,6 @@ set_output_delay $output_delay_value \
 ```
 
 An assumed output timing budget is applied to the DAC output port.
-
-<img width="717" height="710" alt="10 65" src="https://github.com/user-attachments/assets/f0a74576-2424-4de6-9e5e-52d2b979c560" />
-<img width="831" height="722" alt="image" src="https://github.com/user-attachments/assets/cfbe3d48-4370-4557-b046-18776f7b7b3a" />
 
 ---
 
