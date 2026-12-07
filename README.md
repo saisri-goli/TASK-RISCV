@@ -105,6 +105,7 @@ From the testbench:
 The REF signal toggles every 100 ns.
 
 Therefore:
+
 $$
 \[
 T_{REF}=2\times100=200\ ns
@@ -128,6 +129,7 @@ From the testbench:
 The VCO_IN signal toggles every 41.665 ns.
 
 Therefore:
+
 $$
 \[
 T_{VCO\_IN}=2\times41.665
@@ -170,17 +172,23 @@ end
 
 The PLL divides the measured reference period by 8.
 
+$$
 \[
 T_{CLK}=\frac{T_{REF}}{8}
 \]
+$$
 
+$$
 \[
 T_{CLK}=\frac{200}{8}=25\ ns
 \]
+$$
 
+$$
 \[
 f_{CLK}=\frac{1}{25\ ns}=40\ MHz
 \]
+$$
 
 **Important observation:** The behavioral PLL produces a 25 ns clock. The original SDC's 11 ns value is a timing-analysis target; it does not change the simulated clock.
 
@@ -219,13 +227,17 @@ create_clock [get_pins {pll/CLK}] -name clk -period 11
 
 The target frequency is:
 
+$$
 \[
 f=\frac{1}{11\ ns}
 \]
+$$
 
+$$
 \[
 f\approx90.91\ MHz
 \]
+$$
 
 The original SDC contains only a clock definition. It does not explicitly specify clock uncertainty, input delays, or output delays.
 
@@ -308,17 +320,23 @@ The initial STA report identified the following setup path:
 
 The slack is:
 
+$$
 \[
 Slack=Required\ Time-Arrival\ Time
 \]
+$$
 
+$$
 \[
 Slack=10.87-10.01
 \]
+$$
 
+$$
 \[
 \boxed{Slack=+0.86\ ns}
 \]
+$$
 
 A positive slack indicates that the reported setup path meets the 11 ns timing constraint.
 
@@ -328,19 +346,25 @@ A positive slack indicates that the reported setup path meets the 11 ns timing c
 
 The assumed I/O delay percentage is:
 
+$$
 \[
 IO\_PCT=10\%
 \]
+$$
 
 At a clock period of 10.65 ns:
 
+$$
 \[
 T_{IO}=0.10\times10.65
 \]
+$$
 
+$$
 \[
 \boxed{T_{IO}=1.065\ ns}
 \]
+$$
 
 ---
 
@@ -472,19 +496,25 @@ At 10.65 ns, the reported WNS is +0.01 ns. At 10.5 ns, the reported WNS is negat
 
 Therefore, based on the tested period values:
 
+$$
 \[
 \boxed{T_{min}=10.65\ ns}
 \]
+$$
 
 The corresponding maximum frequency is:
 
+$$
 \[
 f_{max}=\frac{1}{10.65\ ns}
 \]
+$$
 
+$$
 \[
 \boxed{f_{max}\approx93.90\ MHz}
 \]
+$$
 
 **Screenshot 5 – Clock Period Sweep**
 
