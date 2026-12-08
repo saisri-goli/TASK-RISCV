@@ -53,23 +53,6 @@ The following signals were selected in GTKWave:
 | `RV_TO_DAC[9:0]` | 10-bit digital input to the DAC |
 | `OUT` | Analog DAC output |
 
-## 1.4 Testbench Stimulus
-
-The testbench generates the reference and VCO-related input signals.
-
-```verilog
-`timescale 1ns / 1ps
-
-initial begin
-    repeat(600) begin
-        ENb_VCO = 1;
-        #100 REF = ~REF;
-        #(83.33/2) VCO_IN = ~VCO_IN;
-    end
-    $finish;
-end
-```
-
 ## 1.5 Simulation Output
 
 The generated VCD waveform was inspected using GTKWave.
@@ -90,122 +73,77 @@ The objective of this step is to:
 
 1. Derive the actual clock period from the testbench and behavioral PLL.
 2. Understand the original SDC constraint.
-3. Create a custom SDC with clock uncertainty and I/O delays.
-4. Run OpenSTA on the synthesized netlist.
-5. Sweep different clock periods and determine the minimum period for which WNS is non-negative.
 
 ## 2.2 Deriving the Actual Clock Period
 
-### A. Reference Clock – REF
-
-From the testbench:
-
-```verilog
-#100 REF = ~REF;
-```
-
-The REF signal toggles every 100 ns.
-
-Therefore:
-
-$$
-\[
-T_{REF}=2\times100=200\ ns
-\]
-$$
-
-$$
-\[
-f_{REF}=\frac{1}{200\ ns}=5\ MHz
-\]
-$$
-
-### B. VCO Input – VCO_IN
-
-From the testbench:
-
-```verilog
-#(83.33/2) VCO_IN = ~VCO_IN;
-```
-
-The VCO_IN signal toggles every 41.665 ns.
-
-Therefore:
-
-$$
-\[
-T_{VCO\_IN}=2\times41.665
-\]
-$$
-
-$$
-\[
-T_{VCO\_IN}=83.33\ ns
-\]
-$$
-
-$$
-\[
-f_{VCO\_IN}\approx12\ MHz
-\]
-$$
-
-### C. PLL Output Clock – CLK
-
-The behavioral PLL model contains:
-
-```verilog
-real period, lastedge, refpd;
-
-initial begin
-    lastedge = 0.0;
-    period = 25.0;
-    CLK <= 0;
-end
-
-always @(posedge REF) begin
-    if (lastedge > 0.0) begin
-        refpd = $realtime - lastedge;
-        period = (refpd / 8.0);
-    end
-    lastedge = $realtime;
-end
-```
-
-The PLL divides the measured reference period by 8.
-
-$$
-\[
-T_{CLK}=\frac{T_{REF}}{8}
-\]
-$$
-
-$$
-\[
-T_{CLK}=\frac{200}{8}=25\ ns
-\]
-$$
-
-$$
-\[
-f_{CLK}=\frac{1}{25\ ns}=40\ MHz
-\]
-$$
-
-**Important observation:** The behavioral PLL produces a 25 ns clock. The original SDC's 11 ns value is a timing-analysis target; it does not change the simulated clock.
-
-### Clock Summary
-
-| Signal | Period | Frequency |
-|---|---:|---:|
-| REF | 200 ns | 5 MHz |
-| VCO_IN | 83.33 ns | Approximately 12 MHz |
-| PLL CLK | 25 ns | 40 MHz |
-| Original STA target | 11 ns | Approximately 90.91 MHz |
-
 **Screenshot 2 – Handwritten Clock Calculations**
+<img width="1600" height="1552" alt="WhatsApp Image 2026-12-08 at 15 56 26" src="https://github.com/user-attachments/assets/098f7efe-510c-488a-866a-c8b0feb990d7" />
 
-<img width="1600" height="1072" alt="WhatsApp Image 2026-12-07 at 09 07 29" src="https://github.com/user-attachments/assets/bc3b381a-04e7-494c-b9c3-80046609f72e" />
+## verifying using gtkwave
+<img width="1607" height="372" alt="clk calc" src="https://github.com/user-attachments/assets/71eba987-4828-4704-a79a-49047fc78bcd" />
+
+## Calculation from gtkwave 
+
+### Practical Clock Period Calculation (GTKWave)
+
+From the pre-synthesis simulation waveform, the following cursor readings were observed:
+
+- Marker Time = 1060404 ps
+- Cursor Time = 1096800 ps
+
+**Clock Period Calculation:**
+
+$$
+\[
+T_{CLK}=T_2-T_1
+\]
+$$
+
+$$
+\[
+=1096800-1060404
+\]
+$$
+
+$$
+\[
+=36396\ ps
+\]
+$$
+
+$$
+\[
+\boxed{T_{CLK}=36.396\ ns}
+\]
+$$
+
+**Practical Clock Frequency:**
+
+$$
+\[
+F_{CLK}=\frac{1}{T_{CLK}}
+\]
+$$
+
+$$
+\[
+=\frac{1}{36.396\times10^{-9}}
+\]
+$$
+
+$$
+\[
+\boxed{F_{CLK}=27.476\ MHz}
+\]
+$$
+
+## Clock Summary 
+
+| Parameter | Theoretical Value | Practical Value (GTKWave) |
+|---|---:|---:|
+| Clock Period (`T_CLK`) | 35.416 ns | 36.396 ns |
+| Clock Frequency (`F_CLK`) | 28.235 MHz | 27.476 MHz |
+
 ---
 
 ## 2.3 Understanding the Original SDC
@@ -277,29 +215,6 @@ The STA configuration loads the timing libraries, reads the synthesized netlist,
 
 ```bash
 make sta
-```
-
-The main STA configuration is:
-
-**File:** `src/script/sta.conf`
-
-```tcl
-read_liberty -min ./lib/sky130_fd_sc_hd__tt_025C_1v80.lib
-read_liberty -max ./lib/sky130_fd_sc_hd__tt_025C_1v80.lib
-
-read_liberty -min ./lib/avsdpll.lib
-read_liberty -max ./lib/avsdpll.lib
-
-read_liberty -min ./lib/avsddac.lib
-read_liberty -max ./lib/avsddac.lib
-
-read_verilog ../output/synth/vsdbabysoc.synth.v
-
-link_design vsdbabysoc
-
-read_sdc ./sdc/vsdbabysoc_synthesis.sdc
-
-report_check
 ```
 
 The initial STA report identified the following setup path:
