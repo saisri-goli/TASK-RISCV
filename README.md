@@ -259,136 +259,203 @@ A positive slack indicates that the reported setup path meets the 11 ns timing c
 
 ---
 
-**5. I/O delay calculation**
+## 2.6 Custom SDC Constraints
 
-The assumed I/O delay percentage is:
+After understanding the original SDC file and its 11 ns clock constraint, a custom SDC file was created to define the timing constraints for the VSDBabySoC design.
 
-$$
-\[
-IO\_PCT=10\%
-\]
-$$
+**File:** `src/sdc/vsdbabysoc_task17.sdc`
 
-At a clock period of 10.65 ns:
-
-$$
-\[
-T_{IO}=0.10\times10.65
-\]
-$$
-
-$$
-\[
-\boxed{T_{IO}=1.065\ ns}
-\]
-$$
-
----
-
-## 2.7 Custom STA Configuration
-
-A separate STA configuration was created:
-
-**File:** `src/script/sta_task17.conf`
-
-It uses the custom SDC:
+### Custom SDC File
 
 ```tcl
-read_sdc ./sdc/vsdbabysoc_task17.sdc
-```
+set_units -time ns
 
-The following reporting commands were added:
+# Clock constraint
+set clock_period 10.65
+create_clock [get_pins {pll/CLK}] -name clk -period $clock_period
 
-```tcl
-report_checks -path_delay max
-
-report_worst_slack -max
-
-report_checks -from [get_ports reset] -path_delay max
-
-report_checks -to [get_ports OUT] -path_delay max
-```
-
-These commands report:
-
-- Worst maximum-delay path.
-- Worst setup slack.
-- Reset input timing path.
-- Output timing path, if a valid path exists.
-
----
-
-## 2.8 Custom STA Result at 10.65 ns
-
-With the custom SDC applied, the following results were obtained.
-
-### Register-to-Register Critical Path
-
-| Parameter | Result |
-|---|---:|
-| Clock period | 10.65 ns |
-| Clock uncertainty | 0.50 ns |
-| Data arrival time | 10.01 ns |
-| Data required time | 10.02 ns |
-| WNS | **+0.01 ns** |
-
-OUTPUT
-<img width="717" height="710" alt="10 65" src="https://github.com/user-attachments/assets/cdf2c2da-f26b-49de-98a8-2b9fcf43e910" />
-
-
-The internal register-to-register path meets the setup requirement with a very small positive margin.
-
-### Reset Input Timing Path
-
-| Parameter | Result |
-|---|---:|
-| Input delay | 1.065 ns |
-| Data arrival time | 1.07 ns |
-| Data required time | 10.05 ns |
-| Slack | **+8.98 ns** |
-
-OUTPUT
-<img width="831" height="722" alt="inp 10 65" src="https://github.com/user-attachments/assets/c2a7e9c5-161c-444d-bc24-dca43ab7eaa8" />
-
-The reset input timing path also meets the timing requirement.
-
-### Screenshot 4 – Custom SDC and STA Result at 10.65 ns
-
-<img width="1041" height="716" alt="oqn sdc" src="https://github.com/user-attachments/assets/c1b682d6-50b1-4fae-b5c4-cc8286573bd2" />
-
-### Justification of the Constraints
-
-**1. Clock period**
-
-The clock period is varied during the STA sweep to determine the minimum passing period.
-
-**2. Clock uncertainty**
-
-```tcl
+# Clock uncertainty
 set_clock_uncertainty 0.5 [get_clocks clk]
-```
 
-A 0.5 ns uncertainty was assumed as a timing margin to account for possible clock variation and uncertainty.
+# Assumed I/O timing budget: 10% of clock period
+set io_pct 0.10
+set input_delay_value [expr $clock_period * $io_pct]
+set output_delay_value [expr $clock_period * $io_pct]
 
-This is an engineering assumption for the exercise. The actual uncertainty should ideally be obtained from the PLL jitter and clock specifications.
-
-**3. Input delay**
-
-```tcl
+# Input delay for processor reset
 set_input_delay $input_delay_value \
     -clock [get_clocks clk] [get_ports reset]
-```
 
-The reset input is treated as a digital control input for this simplified timing exercise.
-
-**4. Output delay**
-
-```tcl
+# Assumed output delay for DAC output
 set_output_delay $output_delay_value \
     -clock [get_clocks clk] [get_ports OUT]
 ```
 
-An assumed output timing budget is applied to the DAC output port.
+### Explanation of Custom SDC Constraints
+
+| SDC command | Purpose |
+|---|---|
+| `set_units -time ns` | Sets the timing unit to nanoseconds. |
+| `set clock_period 10.65` | Defines the clock period used for the custom STA analysis as 10.65 ns. |
+| `create_clock` | Creates the clock constraint at the PLL output pin `pll/CLK`. |
+| `set_clock_uncertainty 0.5` | Adds an assumed clock uncertainty of 0.5 ns. |
+| `set io_pct 0.10` | Defines the assumed I/O timing budget as 10% of the clock period. |
+| `set_input_delay` | Applies the calculated input delay to the `reset` input port. |
+| `set_output_delay` | Applies the calculated output delay to the `OUT` output port. |
+
+### I/O Delay Calculation
+
+The input and output delays are assumed to be 10% of the selected clock period.
+
+Given:
+
+$$
+\[
+T_{CLK}=10.65\ ns
+\]
+$$
+
+$$
+\[
+I/O\ Delay=10.65\times0.10
+\]
+$$
+
+$$
+\[
+\boxed{I/O\ Delay=1.065\ ns}
+\]
+$$
+
+Therefore:
+
+- Input delay for `reset` = **1.065 ns**
+- Output delay for `OUT` = **1.065 ns**
+- Clock uncertainty = **0.5 ns**
+
+These I/O delays and clock uncertainty are assumed timing constraints used for the custom STA analysis.
+
+---
+
+### Custom STA Configuration
+
+The custom STA configuration file loads the required timing libraries, reads the synthesized gate-level netlist, links the design, reads the custom SDC file, and generates timing reports.
+
+**File:** `src/script/sta_task17.conf`
+
+```tcl
+read_liberty -min ./lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+read_liberty -max ./lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+read_liberty -min ./lib/avsdpll.lib
+read_liberty -max ./lib/avsdpll.lib
+read_liberty -min ./lib/avsddac.lib
+read_liberty -max ./lib/avsddac.lib
+
+read_verilog ../output/synth/vsdbabysoc.synth.v
+link_design vsdbabysoc
+
+read_sdc ./sdc/vsdbabysoc_task17.sdc
+
+report_checks
+report_checks -path_delay max
+report_worst_slack -max
+report_checks -from [get_ports reset] -path_delay max
+report_checks -to [get_ports OUT] -path_delay max
+report_checks -path_delay max -fields {slew cap fanout input_pins}
+```
+
+### Explanation of STA Configuration Commands
+
+| Command | Purpose |
+|---|---|
+| `read_liberty -min` | Loads the timing library for minimum-delay analysis. |
+| `read_liberty -max` | Loads the timing library for maximum-delay analysis. |
+| `read_verilog` | Reads the synthesized gate-level netlist. |
+| `link_design` | Links the netlist with the loaded timing libraries. |
+| `read_sdc` | Reads the custom timing constraints. |
+| `report_checks` | Reports timing paths. |
+| `report_checks -path_delay max` | Reports maximum-delay timing paths for setup analysis. |
+| `report_worst_slack -max` | Reports the worst setup slack. |
+| `report_checks -from [get_ports reset]` | Reports timing paths starting from the `reset` input port. |
+| `report_checks -to [get_ports OUT]` | Reports timing paths ending at the `OUT` output port. |
+| `-fields {slew cap fanout input_pins}` | Includes slew, capacitance, fanout, and input-pin information in the timing report. |
+
+The custom STA configuration is used to examine the overall timing paths, worst setup slack, reset input paths, DAC output paths, and additional electrical characteristics such as slew, capacitance, and fanout.
+
+### Custom STA Output – Maximum Delay Path Analysis
+
+After applying the custom SDC constraints and running the custom STA configuration, the maximum-delay setup path was analyzed using OpenSTA.
+
+**Screenshot – Custom STA Maximum Delay Report**
+
+<img width="982" height="777" alt="comments sta" src="https://github.com/user-attachments/assets/1d0e2378-5e8f-404b-9262-fabb317242c8" />
+
+
+### Timing Report Analysis
+
+The reported path is a register-to-register setup path.
+
+| Parameter | Observed Result |
+|---|---:|
+| Path Type | max |
+| Clock Period | 10.65 ns |
+| Startpoint | `_9532_` |
+| Endpoint | `_10034_` |
+| Data Arrival Time | 10.01 ns |
+| Data Required Time | 10.02 ns |
+| Clock Uncertainty | 0.50 ns |
+| Setup Slack | +0.01 ns |
+
+### Critical Path Details
+
+The data path reported by OpenSTA passes through the following cells:
+
+1. **Startpoint:** Flip-flop `_9532_` (`sky130_fd_sc_hd__dfxtp_1`), launching the data from its Q output.
+2. **Combinational logic:** Inverter `_8103_` (`sky130_fd_sc_hd__clkinv_1`).
+3. **Combinational logic:** Gate `_8106_` (`sky130_fd_sc_hd__o211ai_1`).
+4. **Endpoint:** Flip-flop `_10034_` (`sky130_fd_sc_hd__dfxtp_1`), receiving the data at its D input.
+
+### Setup Slack Calculation
+
+The setup slack is calculated as:
+
+$$
+\[
+Slack = Required\ Time - Arrival\ Time
+\]
+$$
+
+$$
+\[
+Slack = 10.02 - 10.01
+\]
+$$
+
+$$
+\[
+\boxed{Slack = +0.01\ ns}
+\]
+$$
+
+The positive slack of **0.01 ns** indicates that the reported setup path meets the 10.65 ns clock constraint. However, the timing margin is very small, meaning the path is close to the setup timing limit.
+
+### Slew and Capacitance Observation
+
+The timing report was also generated with additional electrical information using:
+
+```tcl
+report_checks -path_delay max -fields {slew cap fanout input_pins}
+```
+
+The report provides the following information for the cells and nets along the timing path:
+
+- **Capacitance:** Load capacitance associated with the reported path elements.
+- **Slew:** Transition time of the signal at each point in the path.
+- **Delay:** Delay contributed by the individual cells.
+- **Fanout:** Number of loads driven by a net.
+- **Input pins:** Identifies the input pins through which the signal propagates.
+
+These additional parameters help examine the electrical characteristics of the critical path along with its timing performance.
 
 ---
 
@@ -442,16 +509,108 @@ $$
 <img width="1600" height="1546" alt="image" src="https://github.com/user-attachments/assets/5869ebbb-12d4-4db0-bd2c-1dab0abca926" />
 
 
-**Screenshot 6 – STA Result at 10.5 ns**
+### Clock Period Analysis – Timing Violation and Minimum Passing Period
 
-<img width="726" height="717" alt="10 5 clk" src="https://github.com/user-attachments/assets/28fd0876-d974-441f-bc88-5de985aae606" />
+To understand the timing limit of the design, the clock period was varied and the worst setup slack was observed for the critical register-to-register path.
+
+The critical path remains the same in both reports:
+
+- **Startpoint:** `_9532_`
+- **Endpoint:** `_10034_`
+- **Data arrival time:** 10.01 ns
+
+#### Case 1: Clock Period = 10.50 ns
+
+**STA Report at 10.50 ns**
+
+<img width="726" height="717" alt="10 5 clk" src="https://github.com/user-attachments/assets/b3eb6ea5-721f-485c-9cb3-21dd9b2e888d" />
 
 
-**Screenshot 7 – STA Result at 10.64 ns**
+| Parameter | Result |
+|---|---:|
+| Clock Period | 10.50 ns |
+| Data Arrival Time | 10.01 ns |
+| Data Required Time | 9.87 ns |
+| Clock Uncertainty | 0.50 ns |
+| Library Setup Time | 0.13 ns |
+| Worst Slack | -0.14 ns |
+| Timing Status | Violated |
 
-<img width="712" height="712" alt="10 64" src="https://github.com/user-attachments/assets/837cc60d-bbbf-463a-8880-743f890701fa" />
+**Slack Calculation:**
+$$
+\[
+Slack = Required\ Time - Arrival\ Time
+\]
+$$
+
+$$
+\[
+Slack = 9.87 - 10.01
+\]
+$$
+
+$$
+\[
+\boxed{Slack = -0.14\ ns}
+\]
+$$
+
+The negative slack indicates a setup timing violation. The data arrives later than the required time, so the critical path does not meet the 10.50 ns clock constraint.
+
+#### Case 2: Clock Period = 10.64 ns
+
+**STA Report at 10.64 ns**
+
+<img width="712" height="712" alt="10 64" src="https://github.com/user-attachments/assets/d5d5b0c4-9686-47aa-99b9-9e988afc0dde" />
 
 
+| Parameter | Result |
+|---|---:|
+| Clock Period | 10.64 ns |
+| Data Arrival Time | 10.01 ns |
+| Data Required Time | 10.01 ns |
+| Clock Uncertainty | 0.50 ns |
+| Library Setup Time | 0.13 ns |
+| Worst Slack | -0.00 ns |
+| Timing Status | At the Timing Boundary |
+
+**Slack Calculation:**
+$$
+\[
+Slack = Required\ Time - Arrival\ Time
+\]
+$$
+
+$$
+\[
+Slack = 10.01 - 10.01
+\]
+$$
+
+$$
+\[
+\boxed{Slack \approx 0.00\ ns}
+\]
+$$
+
+The report shows approximately zero slack. This means the critical path is at the setup timing boundary, with practically no timing margin.
+
+#### Comparison of Clock Periods
+
+| Parameter | 10.50 ns | 10.64 ns |
+|---|---:|---:|
+| Data Arrival Time | 10.01 ns | 10.01 ns |
+| Data Required Time | 9.87 ns | 10.01 ns |
+| Worst Slack | -0.14 ns | -0.00 ns |
+| Timing Result | Violated | Boundary |
+
+**Observation:**
+
+- At 10.50 ns, the design has a setup violation of 0.14 ns.
+- At 10.64 ns, the reported slack is approximately zero.
+- Increasing the clock period provides more time for the data to reach the endpoint.
+- The critical path is therefore close to its timing limit around 10.64 ns.
+  
 ### Final Observation
 
 The minimum passing period in the tested sweep is 10.65 ns for the reported internal register-to-register setup path.
@@ -565,22 +724,26 @@ These are manually predicted candidate paths. They are not confirmed timing path
 
 <img width="1600" height="943" alt="WhatsApp Image 2026-12-07 at 09 00 45" src="https://github.com/user-attachments/assets/ee5b05b6-0d44-4371-a0de-f91056de10c0" />
 
-
 ---
 
-## 3.7 Comparison Between Prediction and Actual STA
+## 3.7 Comparison Between Predicted and Actual STA Critical Path
 
-The initial STA report identified:
+The manually predicted critical paths were based on possible RTL-level bottlenecks in the RVMYTH processor, such as ALU operations, forwarding logic, branch decisions, and PC selection.
 
-| Parameter | Actual STA result |
+However, the initial STA report identified the actual worst register-to-register path in the synthesized gate-level netlist.
+
+### Actual Critical Path Identified by STA
+
+| Parameter | Actual STA Result |
 |---|---|
 | Startpoint | `_9532_` |
 | Endpoint | `_10034_` |
 | Intermediate cell 1 | `sky130_fd_sc_hd__clkinv_1` |
 | Intermediate cell 2 | `sky130_fd_sc_hd__o211ai_1` |
 | Data arrival time | 10.01 ns |
+| Critical path type | Register-to-register setup path |
 
-Reported path:
+**Reported critical path:**
 
 ```text
 _9532_/Q
@@ -595,9 +758,110 @@ _8106_/Y  (o211ai_1)
 _10034_/D
 ```
 
-The manually predicted paths describe possible RTL-level bottlenecks. The STA report identifies the actual worst mapped path in the synthesized netlist.
+The critical path consists of the following stages:
 
-The internal cell names alone do not establish the exact RTL operation represented by the path. A detailed netlist cone trace would be required to map the reported startpoint and endpoint back to a specific RTL expression.
+1. Flip-flop `_9532_` launches the data from its Q output.
+2. The signal propagates through inverter `_8103_`.
+3. The inverted signal propagates through gate `_8106_`.
+4. The resulting signal reaches the D input of flip-flop `_10034_`.
+
+### 3.7.1 Critical Path Investigation – High-Fanout Net
+
+During the review, Sir pointed out that the reported critical path contained only an inverter and an O211AI gate, but the total data arrival time was approximately 10 ns.
+
+Two small logic gates alone would not normally explain such a large delay. Therefore, the path was investigated further using the additional electrical information available in OpenSTA.
+
+The following command was used:
+
+```tcl
+report_checks -path_delay max -fields {slew cap fanout input_pins}
+```
+
+This provided additional information about:
+
+- **Slew:** Signal transition time at the timing points.
+- **Capacitance:** Load capacitance seen by the cells.
+- **Fanout:** Number of loads driven by a net.
+- **Input pins:** Pins through which the signal propagates.
+
+### 3.7.2 Netlist Investigation of Inverter `_8103_`
+
+The critical path contains inverter `_8103_`, whose connections were investigated in the synthesized netlist.
+
+The inverter connections were identified as:
+
+```verilog
+sky130_fd_sc_hd__clkinv_1 _8103_ (
+    .A(\core.CPU_reset_a4 ),
+    .Y(_3850_)
+);
+```
+
+This establishes that:
+
+- Input of inverter `_8103_`: `CPU_reset_a4`
+- Output of inverter `_8103_`: `_3850_`
+
+The net `_3850_` was then investigated in the synthesized netlist.
+
+The search identified **255 matching references** to `_3850_`:
+
+- 1 driver connection from inverter `_8103_`
+- 254 sink connections receiving the signal
+
+Therefore, the inverter output net has approximately **254 loads** in the synthesized netlist.
+
+### 3.7.3 Why Does the Inverter Contribute Such a Large Delay?
+
+The inverter is not slow simply because it is an inverter. The important factor is the large load connected to its output.
+
+Inverter `_8103_` drives net `_3850_`, which connects to a large number of sink pins.
+
+A high fanout generally increases the total capacitive load seen by the driving cell.
+
+The larger load makes it harder for the inverter to charge and discharge the connected capacitances quickly. This increases the output transition time (slew) and can increase the cell delay.
+
+The timing report showed the following observations:
+
+| Timing Point | Cell | Delay |
+|---|---|---:|
+| `_9532_/Q` | `dfxtp_1` | 4.40 ns |
+| `_8103_/Y` | `clkinv_1` | 5.06 ns |
+| `_8106_/Y` | `o211ai_1` | 0.54 ns |
+
+The data arrival time can be understood as:
+
+\[
+T_{arrival}=T_{clk-to-Q}+T_{inv}+T_{o211ai}
+\]
+
+\[
+T_{arrival}=4.40+5.06+0.54
+\]
+
+\[
+\boxed{T_{arrival}=10.00\ ns\approx10.01\ ns}
+\]
+
+The inverter contributes approximately 5.06 ns, making it the largest individual combinational-cell delay in this reported path.
+
+The high-fanout net `_3850_` is an important reason for investigating this inverter delay. Its large number of sink connections can create a significant capacitive load and slow down the signal transition.
+
+**Important observation:** The critical path is not dominated by a complex ALU operation in this report. Instead, the reported path is strongly affected by the high-fanout reset-related logic associated with `CPU_reset_a4`.
+
+The netlist search identified 254 sink connections. This is a connection count from the synthesized netlist, not a substitute for a physical post-route fanout or capacitance measurement.
+
+### 3.7.4 Final Critical Path Interpretation
+
+The investigation established that the critical path delay is influenced by three main components:
+
+1. Clock-to-Q delay of the launching flip-flop `_9532_`.
+2. Large delay through inverter `_8103_`, whose output drives the high-fanout net `_3850_`.
+3. Delay through O211AI gate `_8106_` before reaching endpoint `_10034_`.
+
+This investigation helped explain why a path containing only two intermediate logic cells can still have a large data arrival time.
+
+The manually predicted RTL paths describe possible bottlenecks, whereas STA identifies the actual worst mapped path in the synthesized netlist. The netlist investigation further explains the electrical reason behind the observed delay.
 
 ---
 
@@ -605,61 +869,200 @@ The internal cell names alone do not establish the exact RTL operation represent
 
 ## 4.1 Why Might the Author Have Chosen an 11 ns Clock Period?
 
-The original SDC specifies an 11 ns clock period, corresponding to a target frequency of approximately 90.91 MHz.
+The original SDC file specifies an 11 ns clock period.
 
-From the timing sweep:
+The corresponding target frequency is:
 
-- At 10.5 ns, WNS is negative.
-- At 10.65 ns, WNS is slightly positive.
-- At 11 ns, the design has a larger positive timing margin.
+\[
+f=\frac{1}{T}
+\]
 
-An 11 ns period may therefore have been selected as a convenient, rounded timing target that provides additional margin over the minimum passing period observed in this analysis.
+\[
+f=\frac{1}{11\times10^{-9}}
+\]
 
-The 10.65 ns value is a measured boundary from the tested sweep, whereas 11 ns is a simpler design constraint with more margin.
+\[
+\boxed{f\approx90.91\ MHz}
+\]
 
-However, the exact reason the original author selected 11 ns cannot be established without the original design specification.
+The custom STA analysis was performed with a more aggressive clock period to understand the timing limit of the synthesized design.
 
-## 4.2 What Sets the Critical Path in the RVMYTH Pipeline?
+The observed results were:
 
-The critical path is determined by the longest combinational delay between sequential elements in a clocked design.
+| Clock Period | Worst Setup Slack | Timing Observation |
+|---|---:|---|
+| 10.50 ns | -0.14 ns | Setup violation |
+| 10.64 ns | Approximately -0.00 ns | At the timing boundary |
+| 10.65 ns | +0.01 ns | Slightly positive slack |
+| 11.00 ns | +0.36 ns | Positive timing margin |
 
-In a processor pipeline, the delay can be affected by:
+At 10.50 ns, the required data arrival time is smaller than the actual data arrival time, resulting in a negative slack.
 
-1. Register-file read and operand selection.
-2. Forwarding logic and multiplexers.
-3. ALU arithmetic and logical operations.
-4. Branch comparison and control generation.
-5. PC selection and target-address calculation.
-6. Logic depth, cell delays, fanout, and interconnect loading.
+At 10.65 ns, the reported worst setup slack is slightly positive, indicating that the analyzed internal path meets the constraint with very little margin.
 
-The path with the largest setup delay determines the maximum achievable clock frequency for the analyzed timing constraints.
+At 11 ns, the design has a larger positive setup slack of approximately 0.36 ns.
 
-The actual critical path must be identified from the synthesized netlist using STA rather than inferred only from RTL.
+Therefore, the author may have selected 11 ns because it is a convenient rounded clock period that provides additional setup timing margin compared with the minimum passing period observed in the custom STA sweep.
+
+However, the exact reason for selecting 11 ns cannot be confirmed without the original design specification.
+
+## 4.2 The Real Simulated Clock Is 35.4 ns, but STA Closes at 10.65 ns. How Much Margin Does the Design Really Have, and Why Might the Author Still Constrain at 11 ns?
+
+This question highlights the difference between the actual clock generated by the behavioral PLL model and the clock period imposed by the STA constraint.
+
+### 1. Actual Behavioral PLL Clock
+
+From the testbench and behavioral PLL model, the theoretical internal clock period was derived as:
+
+\[
+T_{CLK}=35.416\ ns
+\]
+
+The corresponding frequency is:
+
+\[
+f_{CLK}=\frac{1}{35.416\times10^{-9}}
+\]
+
+\[
+\boxed{f_{CLK}\approx28.235\ MHz}
+\]
+
+The GTKWave measurement gave a practical clock period of 36.396 ns.
+
+Thus, the behavioral PLL operates at approximately 28 MHz based on the theoretical period.
+
+### 2. STA Clock Constraint
+
+For custom STA, a much smaller clock period of 10.65 ns was applied through the custom SDC file.
+
+This corresponds to:
+
+\[
+f_{STA}=\frac{1}{10.65\times10^{-9}}
+\]
+
+\[
+\boxed{f_{STA}\approx93.90\ MHz}
+\]
+
+The STA analysis therefore checks whether the synthesized design can satisfy a much faster clock target than the clock generated by the behavioral PLL model.
+
+At 10.65 ns, the reported worst setup slack is approximately +0.01 ns.
+
+### 3. Actual Period Difference
+
+Comparing the theoretical behavioral PLL period with the custom STA constraint:
+
+\[
+T_{margin}=T_{actual}-T_{STA}
+\]
+
+\[
+T_{margin}=35.416-10.65
+\]
+
+\[
+\boxed{T_{margin}=24.766\ ns}
+\]
+
+This means the behavioral PLL period is approximately 24.77 ns longer than the aggressive STA target.
+
+The comparison is:
+
+| Parameter | Value |
+|---|---:|
+| Theoretical behavioral PLL period | 35.416 ns |
+| Practical GTKWave period | 36.396 ns |
+| Custom STA clock period | 10.65 ns |
+| Difference between theoretical PLL period and STA target | 24.766 ns |
+| Custom STA worst slack at 10.65 ns | +0.01 ns |
+
+The 24.766 ns difference represents the additional clock-period budget available when comparing the behavioral PLL period with the 10.65 ns STA target. It should not be confused with the STA-reported setup slack.
+
+### 4. Why Is the 11 ns Constraint Still Reasonable?
+
+Although the behavioral PLL operates at approximately 35.4 ns, the original SDC specifies 11 ns.
+
+There are several possible reasons:
+
+1. **Higher-frequency timing target:** An 11 ns constraint checks the design against an approximately 90.91 MHz target, rather than limiting the analysis to the slower behavioral PLL frequency.
+
+2. **Additional timing margin:** The custom STA result at 11 ns has approximately +0.36 ns setup slack, compared with only +0.01 ns at 10.65 ns.
+
+3. **Rounded design target:** 11 ns is a convenient timing target that is slightly more relaxed than the observed 10.65 ns boundary.
+
+4. **Design-level timing requirement:** The SDC may represent an intended timing requirement rather than the frequency of the behavioral PLL model used in simulation.
+
+### 5. Final Interpretation
+
+The behavioral PLL period and the STA clock period serve different purposes.
+
+- The behavioral PLL period describes the clock generated by the simulation model.
+- The STA clock period specifies the timing target against which the synthesized design is analyzed.
+- The positive slack at 10.65 ns indicates that the analyzed internal path can satisfy a much faster clock target than the behavioral PLL currently generates.
+- The 11 ns original constraint provides additional timing margin compared with the 10.65 ns custom constraint.
+
+Therefore, the design has substantial period headroom relative to its simulated clock, while the STA analysis demonstrates that the critical path is close to its timing limit when checked against the much faster 10.65 ns target.
+
+The actual operating frequency of a physical implementation would still depend on the real PLL configuration, implementation parasitics, and complete timing constraints.
 
 ---
 
-# 5. CONCLUSION AND LEARNING OUTCOMES
+# 5. CONCLUSION
 
-## 5.1 Conclusion
+In this task, the VSDBabySoC design was analyzed through pre-synthesis simulation, clock-period derivation, synthesis, custom timing constraint development, and Static Timing Analysis using OpenSTA.
 
-The VSDBabySoC design was simulated before synthesis, and its clock behavior was derived from the testbench and behavioral PLL model. The internal PLL clock period was found to be 25 ns, while the original SDC specified an 11 ns timing target.
+Initially, the behavioral PLL clock period was derived from the testbench and PLL model. The theoretical period was approximately 35.416 ns, while the practical GTKWave measurement was 36.396 ns.
 
-The synthesized SKY130 netlist was analyzed using OpenSTA. A custom SDC was developed with an assumed 0.5 ns clock uncertainty and 10% I/O timing budgets. The reported internal register-to-register path achieved +0.01 ns WNS at 10.65 ns, while the tested 10.5 ns case showed negative slack. Thus, 10.65 ns was identified as the minimum passing period in the tested sweep for the reported internal path.
+The original SDC file specified an 11 ns clock period. A custom SDC file was then created with a 10.65 ns clock period, an assumed clock uncertainty of 0.5 ns, and assumed input and output delays equal to 10% of the clock period.
 
-The manually predicted RTL bottlenecks were compared with the actual mapped critical path. The exercise demonstrated the importance of validating RTL-based timing predictions using gate-level STA.
+The synthesized SKY130 gate-level netlist was analyzed using OpenSTA. The initial STA report identified the critical register-to-register path from flip-flop `_9532_` to flip-flop `_10034_`, with a data arrival time of approximately 10.01 ns.
 
-## 5.2 Learning Outcomes
+During the critical path investigation, additional timing information such as slew, capacitance, and fanout was examined. The investigation revealed that inverter `_8103_` drives net `_3850_`, which has 254 sink connections in the synthesized netlist.
+
+This high fanout helps explain why the inverter contributes approximately 5.06 ns of delay, despite being a simple logic cell. The critical path is therefore influenced not only by the number of logic stages but also by the electrical loading of the nets.
+
+A clock-period sweep was performed to understand the timing boundary:
+
+- At 10.50 ns, the design showed a setup violation of -0.14 ns.
+- At 10.64 ns, the reported slack was approximately zero.
+- At 10.65 ns, the reported slack was slightly positive at +0.01 ns.
+- At 11 ns, the reported slack was approximately +0.36 ns.
+
+Thus, 10.65 ns was identified as the minimum passing period in the tested sweep for the analyzed internal register-to-register path. A slightly larger clock period provides additional timing margin.
+
+The task also demonstrated the difference between the simulated behavioral PLL clock and the clock period used for STA. Although the behavioral PLL period is approximately 35.4 ns, the synthesized design was analyzed against a much more aggressive 10.65 ns timing target.
+
+Overall, this task demonstrated that timing analysis requires more than identifying logic gates in a critical path. Cell delay, clock-to-Q delay, slew, capacitance, and fanout all contribute to the total path delay. Investigating the synthesized netlist and electrical characteristics helped explain the actual critical path and its timing behavior.
+
+---
+
+# 6. LEARNING OUTCOMES
 
 Through this task, I learned:
 
-- How to derive clock periods from a Verilog testbench and behavioral PLL model.
-- How to interpret an SDC clock constraint and distinguish it from the simulated clock period.
-- How to create custom SDC constraints with clock uncertainty and I/O delays.
-- How to synthesize RTL into a SKY130 technology-mapped gate-level netlist.
-- How to use OpenSTA to analyze setup paths, arrival time, required time, and slack.
-- How to perform a clock-period sweep to identify a minimum passing period.
-- How to compare manually predicted RTL critical paths with actual mapped timing paths.
-- Why accurate I/O and clock specifications are important for reliable timing closure.
+1. **Clock derivation:** How to calculate the theoretical clock period from a testbench and behavioral PLL model and verify it using GTKWave.
+
+2. **Clock constraint understanding:** How to interpret an SDC clock definition and distinguish the simulated clock period from the STA timing target.
+
+3. **Custom SDC development:** How to define clock uncertainty, input delays, and output delays using timing constraints.
+
+4. **RTL synthesis:** How to synthesize the VSDBabySoC RTL into a SKY130 technology-mapped gate-level netlist using Yosys.
+
+5. **OpenSTA analysis:** How to read timing reports and understand startpoints, endpoints, data arrival time, data required time, and setup slack.
+
+6. **Critical path identification:** How to identify the actual worst register-to-register path from the synthesized netlist instead of relying only on RTL-level predictions.
+
+7. **High-fanout investigation:** How to trace a critical-path net through the synthesized netlist and identify the 254 sink connections driven by inverter `_8103_`.
+
+8. **Electrical timing parameters:** How slew, capacitance, and fanout influence cell delay and signal transition behavior.
+
+9. **Clock-period sweep:** How to vary the clock period and observe setup slack to identify the timing boundary of the analyzed path.
+
+10. **Timing margin analysis:** How to distinguish the actual behavioral PLL period from the more aggressive clock constraint used during STA.
+
+11. **Timing closure understanding:** Why a path with only a few logic cells can become critical due to high capacitive loading and why timing optimization must consider both logic depth and electrical characteristics.
 
 ---
 
@@ -667,17 +1070,25 @@ Through this task, I learned:
 
 | Item | Result |
 |---|---|
-| Actual behavioral PLL clock period | 25 ns |
-| Original SDC target | 11 ns |
+| Theoretical behavioral PLL clock period | 35.416 ns |
+| Practical GTKWave clock period | 36.396 ns |
+| Original SDC clock period | 11 ns |
 | Original SDC WNS | +0.86 ns |
 | Custom SDC clock uncertainty | 0.5 ns (assumed) |
 | Assumed I/O delay | 10% of clock period |
-| Custom SDC WNS at 11 ns | +0.36 ns |
-| Custom SDC WNS at 10.65 ns | +0.01 ns |
-| Reset input path slack at 10.65 ns | +8.98 ns |
-| WNS at 10.5 ns | -0.14 ns |
+| Custom STA WNS at 11 ns | +0.36 ns |
+| Custom STA WNS at 10.65 ns | +0.01 ns |
+| WNS at 10.64 ns | Approximately -0.00 ns |
+| WNS at 10.50 ns | -0.14 ns |
+| Critical path startpoint | `_9532_` |
+| Critical path endpoint | `_10034_` |
+| High-fanout inverter | `_8103_` (`clkinv_1`) |
+| High-fanout output net | `_3850_` |
+| Identified sink connections | 254 |
+| Inverter delay | 5.06 ns |
+| Data arrival time | 10.01 ns |
 | Minimum passing period in tested sweep | **10.65 ns** |
-| Corresponding frequency | **Approximately 93.90 MHz** |
-| DAC output timing | Not verified – no timing path found |
+| Corresponding STA target frequency | **Approximately 93.90 MHz** |
+| DAC output timing | Not verified – no suitable timing path found |
 
-**Final note:** The minimum-period result refers to the analyzed internal register-to-register path. The DAC output timing remains unverified because the available DAC Liberty model does not contain a suitable timing arc. The 0.5 ns uncertainty and 10% I/O budget are assumptions used for this exercise and should be replaced with actual interface and PLL specifications when available.
+**Final Note:** The minimum passing period refers to the analyzed internal register-to-register path under the applied custom STA constraints. The high-fanout investigation was based on the synthesized netlist connection count. The physical implementation may have different loading and delay after placement and routing. The clock uncertainty and I/O delay values used in this exercise are assumptions and should be replaced with actual design specifications when available.
